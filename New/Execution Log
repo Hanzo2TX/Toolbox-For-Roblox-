@@ -4,7 +4,6 @@ local MarketplaceService = game:GetService("MarketplaceService")
 
 local WEBHOOK_URL = "YOUR_NEW_WEBHOOK_URL"
 
--- Enable only when the player consents to sharing their server.
 local SHARE_JOIN_INFO = false
 
 local function trackUser()
