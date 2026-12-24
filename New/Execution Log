@@ -1,0 +1,96 @@
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local WEBHOOK_URL = "YOUR_NEW_WEBHOOK_URL"
+
+-- Enable only when the player consents to sharing their server.
+local SHARE_JOIN_INFO = false
+
+local function trackUser()
+    local player = Players.LocalPlayer
+    if not player then return end
+
+    local username = player.Name
+    local placeId = game.PlaceId
+    local jobId = game.JobId
+
+    local gameName = "Unknown Game"
+
+    pcall(function()
+        local info = MarketplaceService:GetProductInfo(placeId)
+        if info and info.Name then
+            gameName = info.Name
+        end
+    end)
+
+    local fields = {
+        {
+            name = "Executed By",
+            value = "`" .. username .. "`",
+            inline = true
+        },
+        {
+            name = "Game",
+            value = gameName,
+            inline = true
+        },
+        {
+            name = "Place ID",
+            value = "`" .. tostring(placeId) .. "`",
+            inline = true
+        },
+        {
+            name = "Server Job ID",
+            value = SHARE_JOIN_INFO and ("`" .. jobId .. "`") or "Not shared",
+            inline = false
+        },
+        {
+            name = "Timestamp",
+            value = "<t:" .. tostring(os.time()) .. ":F>",
+            inline = false
+        }
+    }
+
+    if SHARE_JOIN_INFO and jobId ~= "" then
+        table.insert(fields, {
+            name = "Join Link",
+            value = "https://www.roblox.com/games/start?placeId="
+                .. tostring(placeId) .. "&gameInstanceId=" .. jobId,
+            inline = false
+        })
+    end
+
+    local payload = {
+        username = "RTX Watcher",
+        embeds = {{
+            title = "New Script Execution",
+            color = 3447003,
+            fields = fields,
+            footer = {
+                text = "RTX Watcher System"
+            }
+        }}
+    }
+
+    local requestFunction =
+        (syn and syn.request)
+        or (http and http.request)
+        or request
+        or http_request
+
+    if requestFunction then
+        pcall(function()
+            requestFunction({
+                Url = WEBHOOK_URL,
+                Method = "POST",
+                Headers = {
+                    ["Content-Type"] = "application/json"
+                },
+                Body = HttpService:JSONEncode(payload)
+            })
+        end)
+    end
+end
+
+task.spawn(trackUser)
