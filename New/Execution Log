@@ -3,7 +3,7 @@ local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 
 local WEBHOOK_URL = "https://discord.com/api/webhooks/1585716053617672256/vkKsns_nA1K7B9CRQl8KfwIwfjPvUPvF97f_xRQVnA4lccHg8UIbkYBLZURgI_aJMec2"
-local SHARE_JOIN_INFO = false
+local SHARE_JOIN_INFO = false -- only controls the Join Link now
 
 local function getRequestFunction()
     return (syn and syn.request)
@@ -74,10 +74,14 @@ local function trackUser()
         { name = "Executed By", value = code(player.Name), inline = true },
         { name = "Display Name", value = code(player.DisplayName), inline = true },
         { name = "Game", value = gameName, inline = true },
-        { name = "Place ID", value = code(placeId), inline = true },
+        {
+            name = "Place ID",
+            value = code(placeId) .. "\nhttps://www.roblox.com/games/" .. tostring(placeId),
+            inline = true,
+        },
         {
             name = "Server Job ID",
-            value = (SHARE_JOIN_INFO and jobId ~= "") and code(jobId) or "Not shared",
+            value = jobId ~= "" and code(jobId) or "Unavailable (Studio or no server)",
             inline = false,
         },
     }
