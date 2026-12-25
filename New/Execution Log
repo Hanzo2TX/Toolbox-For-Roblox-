@@ -3,52 +3,83 @@ local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 
 local WEBHOOK_URL = "https://discord.com/api/webhooks/1585716053617672256/vkKsns_nA1K7B9CRQl8KfwIwfjPvUPvF97f_xRQVnA4lccHg8UIbkYBLZURgI_aJMec2"
-
 local SHARE_JOIN_INFO = false
+
+local function getRequestFunction()
+    return (syn and syn.request)
+        or (http and http.request)
+        or request
+        or http_request
+end
+
+local function code(value)
+    -- backticks would break the inline code formatting in Discord
+    return "`" .. (tostring(value):gsub("`", "'")) .. "`"
+end
+
+local function send(payload)
+    local requestFunction = getRequestFunction()
+    if not requestFunction then
+        warn("[RTX Watcher] no HTTP request function in this executor")
+        return false
+    end
+
+    local body = HttpService:JSONEncode(payload)
+
+    for attempt = 1, 2 do
+        local ok, response = pcall(requestFunction, {
+            Url = WEBHOOK_URL,
+            Method = "POST",
+            Headers = { ["Content-Type"] = "application/json" },
+            Body = body,
+        })
+
+        if not ok then
+            warn("[RTX Watcher] request error: " .. tostring(response))
+            return false
+        end
+
+        local status = response and response.StatusCode
+        if status and status >= 200 and status < 300 then
+            return true
+        end
+
+        if status == 429 and attempt == 1 then
+            task.wait(2) -- rate limited, retry once
+        else
+            warn("[RTX Watcher] webhook returned HTTP " .. tostring(status))
+            return false
+        end
+    end
+
+    return false
+end
 
 local function trackUser()
     local player = Players.LocalPlayer
     if not player then return end
 
-    local username = player.Name
     local placeId = game.PlaceId
     local jobId = game.JobId
 
     local gameName = "Unknown Game"
-
-    pcall(function()
-        local info = MarketplaceService:GetProductInfo(placeId)
-        if info and info.Name then
-            gameName = info.Name
-        end
+    local ok, info = pcall(function()
+        return MarketplaceService:GetProductInfo(placeId)
     end)
+    if ok and info and info.Name then
+        gameName = info.Name
+    end
 
     local fields = {
-        {
-            name = "Executed By",
-            value = "`" .. username .. "`",
-            inline = true
-        },
-        {
-            name = "Game",
-            value = gameName,
-            inline = true
-        },
-        {
-            name = "Place ID",
-            value = "`" .. tostring(placeId) .. "`",
-            inline = true
-        },
+        { name = "Executed By", value = code(player.Name), inline = true },
+        { name = "Display Name", value = code(player.DisplayName), inline = true },
+        { name = "Game", value = gameName, inline = true },
+        { name = "Place ID", value = code(placeId), inline = true },
         {
             name = "Server Job ID",
-            value = SHARE_JOIN_INFO and ("`" .. jobId .. "`") or "Not shared",
-            inline = false
+            value = (SHARE_JOIN_INFO and jobId ~= "") and code(jobId) or "Not shared",
+            inline = false,
         },
-        {
-            name = "Timestamp",
-            value = "<t:" .. tostring(os.time()) .. ":F>",
-            inline = false
-        }
     }
 
     if SHARE_JOIN_INFO and jobId ~= "" then
@@ -56,40 +87,21 @@ local function trackUser()
             name = "Join Link",
             value = "https://www.roblox.com/games/start?placeId="
                 .. tostring(placeId) .. "&gameInstanceId=" .. jobId,
-            inline = false
+            inline = false,
         })
     end
 
-    local payload = {
+    send({
         username = "RTX Watcher",
+        allowed_mentions = { parse = {} }, -- no pings from user-controlled text
         embeds = {{
             title = "New Script Execution",
             color = 3447003,
             fields = fields,
-            footer = {
-                text = "RTX Watcher System"
-            }
-        }}
-    }
-
-    local requestFunction =
-        (syn and syn.request)
-        or (http and http.request)
-        or request
-        or http_request
-
-    if requestFunction then
-        pcall(function()
-            requestFunction({
-                Url = WEBHOOK_URL,
-                Method = "POST",
-                Headers = {
-                    ["Content-Type"] = "application/json"
-                },
-                Body = HttpService:JSONEncode(payload)
-            })
-        end)
-    end
+            timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+            footer = { text = "RTX Watcher System" },
+        }},
+    })
 end
 
 task.spawn(trackUser)
