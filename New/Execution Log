@@ -2,7 +2,7 @@ local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 
-local WEBHOOK_URL = "YOUR_NEW_WEBHOOK_URL"
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1585716053617672256/vkKsns_nA1K7B9CRQl8KfwIwfjPvUPvF97f_xRQVnA4lccHg8UIbkYBLZURgI_aJMec2"
 
 local SHARE_JOIN_INFO = false
 
